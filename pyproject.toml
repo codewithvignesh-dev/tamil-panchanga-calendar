@@ -1,4 +1,4 @@
-[build-system]
+﻿[build-system]
 requires = [
     "setuptools>=75",
     "wheel",
@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tamil-panchanga-calendar"
 
-version = "0.1.0"
+version = "0.1.1"
 
 description = "Tamil Panchanga and Tamil solar calendar calculations"
 
