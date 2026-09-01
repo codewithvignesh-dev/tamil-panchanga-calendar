@@ -1,0 +1,86 @@
+[build-system]
+requires = [
+    "setuptools>=75",
+    "wheel",
+]
+build-backend = "setuptools.build_meta"
+
+
+[project]
+name = "tamil-panchanga-calendar"
+
+version = "0.1.0"
+
+description = "Tamil Panchanga and Tamil solar calendar calculations"
+
+readme = "README.md"
+
+requires-python = ">=3.10"
+
+license = { file = "LICENSE" }
+
+authors = [
+    { name = "codewithvignesh-dev" }
+]
+
+keywords = [
+    "tamil",
+    "tamil-calendar",
+    "panchanga",
+    "panchangam",
+    "indian-calendar",
+    "solar-calendar",
+    "astronomy",
+    "tamil-date",
+    "tamil-month",
+    "tamil-year",
+    "sankranti",
+    "thirukanitha",
+]
+
+classifiers = [
+    "Development Status :: 3 - Alpha",
+
+    "Intended Audience :: Developers",
+
+    "License :: OSI Approved :: MIT License",
+
+    "Natural Language :: Tamil",
+    "Natural Language :: English",
+
+    "Operating System :: OS Independent",
+
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+
+    "Topic :: Software Development :: Libraries",
+    "Topic :: Scientific/Engineering :: Astronomy",
+    "Topic :: Utilities",
+]
+
+dependencies = [
+    "pyswisseph>=2.10.0",
+    "tzdata>=2026.3",
+]
+
+
+[project.urls]
+Homepage = "https://github.com/codewithvignesh-dev/tamil-panchanga-calendar"
+Repository = "https://github.com/codewithvignesh-dev/tamil-panchanga-calendar"
+Issues = "https://github.com/codewithvignesh-dev/tamil-panchanga-calendar/issues"
+
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
