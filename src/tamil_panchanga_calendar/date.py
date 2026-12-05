@@ -12,6 +12,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from .panchangam import (
+    Panchangam,
+    WEEKDAY_NAMES_ENGLISH,
+    WEEKDAY_NAMES_TAMIL,
+)
+
 
 @dataclass(frozen=True, slots=True)
 class TamilDate:
@@ -57,6 +63,9 @@ class TamilDate:
     weekday_name_en:
         English weekday name.
 
+    panchangam:
+        Daily Panchangam calculated for the local sunrise and location.
+
     Examples
     --------
     >>> tamil_date.day
@@ -86,6 +95,7 @@ class TamilDate:
     weekday: int
     weekday_name_ta: str
     weekday_name_en: str
+    panchangam: Panchangam | None = None
 
     # ------------------------------------------------------------------
     # Aliases
@@ -231,6 +241,12 @@ class TamilDate:
             "gregorian_date": self.gregorian_date.isoformat(),
 
             "formatted": self.formatted,
+
+            "panchangam": (
+                self.panchangam.as_dict()
+                if self.panchangam is not None
+                else None
+            ),
         }
 
     def to_dict(self) -> dict[str, object]:
@@ -244,28 +260,6 @@ class TamilDate:
 # ============================================================================
 # Weekday names
 # ============================================================================
-
-WEEKDAY_NAMES_TAMIL: tuple[str, ...] = (
-    "திங்கட்கிழமை",
-    "செவ்வாய்க்கிழமை",
-    "புதன்கிழமை",
-    "வியாழக்கிழமை",
-    "வெள்ளிக்கிழமை",
-    "சனிக்கிழமை",
-    "ஞாயிற்றுக்கிழமை",
-)
-
-
-WEEKDAY_NAMES_ENGLISH: tuple[str, ...] = (
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-    "Sunday",
-)
-
 
 def weekday_name_tamil(weekday: int) -> str:
     """

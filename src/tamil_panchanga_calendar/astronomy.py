@@ -11,7 +11,8 @@ this module.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, timedelta, timezone
+from math import isfinite
 from typing import Final
 
 import swisseph as swe
@@ -237,57 +238,29 @@ def datetime_from_julian_day(
         UTC datetime.
     """
 
-    if not isinstance(julian_day, (int, float)):
+    if (
+        isinstance(julian_day, bool)
+        or not isinstance(julian_day, (int, float))
+    ):
         raise TypeError(
             "julian_day must be a number"
         )
+    if not isfinite(julian_day):
+        raise ValueError("julian_day must be finite")
 
     year, month, day, hour = swe.revjul(
         float(julian_day),
         swe.GREG_CAL,
     )
 
-    hour_int = int(hour)
-
-    minute_float = (hour - hour_int) * 60.0
-    minute_int = int(minute_float)
-
-    second_float = (minute_float - minute_int) * 60.0
-    second_int = int(second_float)
-
-    microsecond = int(
-        round((second_float - second_int) * 1_000_000)
-    )
-
-    # Handle floating-point rollover.
-    if microsecond >= 1_000_000:
-        microsecond -= 1_000_000
-        second_int += 1
-
-    if second_int >= 60:
-        second_int -= 60
-        minute_int += 1
-
-    if minute_int >= 60:
-        minute_int -= 60
-        hour_int += 1
-
-    if hour_int >= 24:
-        hour_int = 23
-        minute_int = 59
-        second_int = 59
-        microsecond = 999999
-
-    return datetime(
+    midnight = datetime(
         year,
         month,
         day,
-        hour_int,
-        minute_int,
-        second_int,
-        microsecond,
         tzinfo=timezone.utc,
     )
+    microseconds = round(hour * 3_600_000_000)
+    return midnight + timedelta(microseconds=microseconds)
 
 
 # ---------------------------------------------------------------------------
@@ -464,12 +437,6 @@ def sun_longitude(
     float
         Sidereal longitude in degrees, [0, 360).
     """
-
-    if isinstance(value, datetime):
-        return sun_position_at(
-            value,
-            ayanamsha=ayanamsha,
-        ).longitude
 
     if isinstance(value, datetime):
         return sun_position_at(

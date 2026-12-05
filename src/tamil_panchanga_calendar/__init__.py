@@ -31,7 +31,7 @@ Example
 # Package version
 # ============================================================================
 
-__version__ = "0.1.1"
+__version__ = "1.0.0"
 
 
 # ============================================================================
@@ -46,7 +46,6 @@ from .constants import (
     TAMIL_MONTH_BY_RASI,
     TAMIL_YEAR_NAMES,
 )
-zl
 
 # ============================================================================
 # Tamil Date
@@ -106,6 +105,17 @@ from .years import (
 from .calendar import (
     TamilCalendar,
     TamilCalendarError,
+)
+
+
+# ============================================================================
+# Panchangam
+# ============================================================================
+
+from .panchangam import (
+    Panchangam,
+    PanchangamError,
+    calculate_panchangam,
 )
 
 
@@ -233,6 +243,9 @@ __all__ = [
 
     "TamilCalendar",
     "TamilCalendarError",
+    "Panchangam",
+    "PanchangamError",
+    "calculate_panchangam",
 
 
     # ------------------------------------------------------------------------

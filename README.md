@@ -4,9 +4,9 @@
 [![Python versions](https://img.shields.io/pypi/pyversions/tamil-panchanga-calendar.svg)](https://pypi.org/project/tamil-panchanga-calendar/)
 [![License](https://img.shields.io/pypi/l/tamil-panchanga-calendar.svg)](https://github.com/codewithvignesh-dev/tamil-panchanga-calendar/blob/main/LICENSE)
 
-Tamil Panchanga and Tamil solar calendar calculations for Python.
+Tamil solar calendar and daily Panchangam calculations for Python.
 
-`tamil-panchanga-calendar` provides programmatic access to Tamil solar calendar calculations, Tamil months, Tamil years, the traditional 60-year cycle, Thiruvalluvar year, weekdays, Rasi, Sun longitude, Sankranti, and Thirukanitha-based calculations.
+`tamil-panchanga-calendar` provides programmatic access to Tamil solar dates, the traditional 60-year cycle, Thiruvalluvar year, weekday, tithi, paksha, nakshatra, yoga, karana, sunrise, sunset, Rasi, and Sankranti.
 
 ## Features
 
@@ -20,13 +20,15 @@ Tamil Panchanga and Tamil solar calendar calculations for Python.
 - English weekday
 - Tamil and English month names
 - Tamil and English year names
+- Sunrise-based tithi, paksha, vaara, nakshatra, yoga, and karana
+- Local sunrise, sunset, and anga ending times
 - Rasi calculation
 - Sun longitude calculation
 - Sankranti calculation
 - Next Sankranti calculation
 - Thirukanitha calculation method
 - Timezone-aware calculations
-- Gregorian year support from 1900 to 2100
+- No artificial 1900-2100 Gregorian year restriction
 - Python 3.10+ support
 - Unicode Tamil output
 - Simple Python API
@@ -124,6 +126,45 @@ Example:
 }
 ```
 
+The dictionary also contains a `panchangam` object with the daily values,
+sunrise/sunset, and the next transition time for each anga.
+
+## Daily Panchangam
+
+The Panchangam is calculated for the local sunrise and includes tithi,
+paksha, vaara (weekday), nakshatra, yoga, karana, sunrise, sunset, and the
+ending time for each changing anga:
+
+```python
+from tamil_panchanga_calendar import TamilCalendar
+
+result = TamilCalendar.from_date("2026-09-01")
+panchangam = result.panchangam
+
+print(panchangam.tithi_name_en, panchangam.paksha_name_en)
+print(panchangam.nakshatra_name_en, panchangam.yoga_name_en)
+print(panchangam.karana_name_en)
+print(panchangam.sunrise, panchangam.sunset)
+print(panchangam.tithi_ends_at)
+```
+
+By default, local sunrise and sunset use Chennai, India
+(`latitude=13.0827`, `longitude=80.2707`, `Asia/Kolkata`). Pass a timezone and
+coordinates for another location:
+
+```python
+result = TamilCalendar.from_date(
+    "2026-09-01",
+    timezone_name="Europe/London",
+    latitude=51.5072,
+    longitude=-0.1276,
+)
+```
+
+Calculations use Swiss Ephemeris with Lahiri ayanamsha. Regional calendars
+may use different ayanamsha, sunrise, or day-boundary conventions; compare
+against the intended regional reference when precision is critical.
+
 ## Supported Input
 
 `TamilCalendar.from_date()` accepts a Gregorian date string:
@@ -136,10 +177,12 @@ result = TamilCalendar.from_date("2026-09-01")
 print(result)
 ```
 
-The supported date range is:
+There is no package-level 1900-2100 date restriction. Gregorian year-cycle
+helpers accept Python `datetime` years 1 through 9999; astronomical date
+calculations are additionally subject to Swiss Ephemeris' supported range.
 
 ```text
-1900-01-01 through 2100-12-31
+Python datetime years 1 through 9999
 ```
 
 ## Tamil Months
@@ -305,10 +348,10 @@ Parabhava
 40
 ```
 
-The supported Gregorian year range is:
+The Gregorian-to-Tamil 60-year cycle repeats for years 1 through 9999:
 
 ```text
-1900 - 2100
+1 - 9999
 ```
 
 For example:
@@ -316,7 +359,7 @@ For example:
 ```python
 from tamil_panchanga_calendar import get_year_for_gregorian
 
-for year in [1900, 1950, 2000, 2025, 2026, 2050, 2100]:
+for year in [1800, 1950, 2000, 2025, 2026, 2050, 2200]:
     tamil_year = get_year_for_gregorian(year)
     print(
         year,
@@ -572,7 +615,9 @@ The package uses:
 - Rasi transitions
 - Sankranti determination
 
-The Tamil solar month begins according to the Sun's transition into the corresponding sidereal Rasi.
+The Tamil solar month begins according to the Sun's transition into the
+corresponding sidereal Rasi. An ingress after the local sunset starts the Tamil
+month on the following date.
 
 ## Accuracy
 
@@ -620,17 +665,14 @@ from tamil_panchanga_calendar import (
 
 ## Error Handling
 
-The package provides specific exceptions for invalid Tamil year operations:
+Invalid Tamil year operations raise `ValueError`:
 
 ```python
-from tamil_panchanga_calendar import (
-    TamilYearError,
-    get_year,
-)
+from tamil_panchanga_calendar import get_year
 
 try:
     get_year(61)
-except TamilYearError as exc:
+except ValueError as exc:
     print(exc)
 ```
 
@@ -688,7 +730,7 @@ python -m pip install -e .
 Install development dependencies when required:
 
 ```bash
-python -m pip install pytest build twine
+python -m pip install -e ".[test]"
 ```
 
 ## Running Tests
@@ -723,8 +765,8 @@ Typical output:
 
 ```text
 dist/
-├── tamil_panchanga_calendar-0.1.0.tar.gz
-└── tamil_panchanga_calendar-0.1.0-py3-none-any.whl
+├── tamil_panchanga_calendar-1.0.0.tar.gz
+└── tamil_panchanga_calendar-1.0.0-py3-none-any.whl
 ```
 
 ## Validate the Package
@@ -764,3 +806,8 @@ This software provides computational Tamil calendar and Panchanga-related calcul
 The results should not be considered an official religious calendar or authoritative Panchanga publication.
 
 Users are responsible for independently verifying results when exact traditional or ceremonial timings are required.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, testing,
+pull-request guidance, and the maintainer release process.

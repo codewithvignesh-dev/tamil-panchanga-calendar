@@ -8,6 +8,7 @@ sidereal solar positions and Sankranti calculations.
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+from math import isfinite
 from zoneinfo import ZoneInfo
 
 from .astronomy import sun_longitude
@@ -19,6 +20,11 @@ from .date import (
 )
 from .methods.thirukanitha import ThirukanithaMethod
 from .months import get_month_by_rasi
+from .panchangam import (
+    Panchangam,
+    _sunset_for_date,
+    calculate_panchangam,
+)
 from .years import (
     cycle_position_from_gregorian_year,
     get_year,
@@ -38,6 +44,8 @@ class TamilCalendar:
     ----------
     timezone_name:
         IANA timezone name.
+    latitude, longitude:
+        Geographic coordinates used for sunrise, sunset, and daily Panchangam.
 
     Example
     -------
@@ -46,11 +54,15 @@ class TamilCalendar:
     """
 
     DEFAULT_TIMEZONE = "Asia/Kolkata"
+    DEFAULT_LATITUDE = 13.0827
+    DEFAULT_LONGITUDE = 80.2707
 
     def __init__(
         self,
         *,
         timezone_name: str = DEFAULT_TIMEZONE,
+        latitude: float = DEFAULT_LATITUDE,
+        longitude: float = DEFAULT_LONGITUDE,
     ) -> None:
 
         self.timezone_name = timezone_name
@@ -62,6 +74,17 @@ class TamilCalendar:
                 f"Invalid timezone: {timezone_name!r}"
             ) from exc
 
+        if not isinstance(latitude, (int, float)) or not isfinite(latitude):
+            raise TypeError("latitude must be a finite number")
+        if not -90.0 <= latitude <= 90.0:
+            raise ValueError("latitude must be between -90 and 90")
+        if not isinstance(longitude, (int, float)) or not isfinite(longitude):
+            raise TypeError("longitude must be a finite number")
+        if not -180.0 <= longitude <= 180.0:
+            raise ValueError("longitude must be between -180 and 180")
+
+        self.latitude = float(latitude)
+        self.longitude = float(longitude)
         self.method = ThirukanithaMethod()
 
     # ==================================================================
@@ -74,6 +97,8 @@ class TamilCalendar:
         value: str | date | datetime,
         *,
         timezone_name: str = DEFAULT_TIMEZONE,
+        latitude: float = DEFAULT_LATITUDE,
+        longitude: float = DEFAULT_LONGITUDE,
     ) -> TamilDate:
         """
         Convert a Gregorian date to a Tamil solar date.
@@ -87,6 +112,8 @@ class TamilCalendar:
 
         calendar = cls(
             timezone_name=timezone_name,
+            latitude=latitude,
+            longitude=longitude,
         )
 
         gregorian_date = calendar._parse_date(value)
@@ -97,12 +124,14 @@ class TamilCalendar:
     # DATE PARSING
     # ==================================================================
 
-    @staticmethod
     def _parse_date(
+        self,
         value: str | date | datetime,
     ) -> date:
 
         if isinstance(value, datetime):
+            if value.tzinfo is not None:
+                return value.astimezone(self.timezone).date()
             return value.date()
 
         if isinstance(value, date):
@@ -115,6 +144,16 @@ class TamilCalendar:
             if not value:
                 raise TamilCalendarError(
                     "Date cannot be empty."
+                )
+
+            if (
+                len(value) != 10
+                or value[4] != "-"
+                or value[7] != "-"
+            ):
+                raise TamilCalendarError(
+                    "Invalid date format. "
+                    "Expected YYYY-MM-DD."
                 )
 
             try:
@@ -141,23 +180,22 @@ class TamilCalendar:
     ) -> TamilDate:
 
         # --------------------------------------------------------------
-        # Calculate Sun position at local noon.
+        # At ingress times after local sunset, the new Tamil solar date
+        # starts the following day.
         # --------------------------------------------------------------
 
-        local_noon = datetime(
-            gregorian_date.year,
-            gregorian_date.month,
-            gregorian_date.day,
-            12,
-            0,
-            0,
-            tzinfo=self.timezone,
+        local_sunset = _sunset_for_date(
+            gregorian_date,
+            self.timezone,
+            self.latitude,
+            self.longitude,
         )
-
-        utc_noon = local_noon.astimezone(timezone.utc)
+        utc_reference = (
+            local_sunset - timedelta(seconds=1)
+        ).astimezone(timezone.utc)
 
         longitude = self.method.sun_longitude(
-            utc_noon
+            utc_reference
         )
 
         # --------------------------------------------------------------
@@ -179,22 +217,18 @@ class TamilCalendar:
         # --------------------------------------------------------------
 
         month_start_utc = self._previous_sankranti(
-            utc_noon,
+            utc_reference,
             rasi_number,
-        )
-
-        month_start_local = month_start_utc.astimezone(
-            self.timezone
         )
 
         # --------------------------------------------------------------
         # Tamil day.
         #
-        # Tamil solar date changes at the local civil date containing
-        # Sankranti.
+        # A Sankranti after local sunset starts the new solar date on the
+        # following day.
         # --------------------------------------------------------------
 
-        month_start_date = month_start_local.date()
+        month_start_date = self._month_start_date(month_start_utc)
 
         tamil_day = (
             gregorian_date - month_start_date
@@ -209,8 +243,13 @@ class TamilCalendar:
         # Tamil year.
         # --------------------------------------------------------------
 
+        tamil_new_year = self._tamil_new_year(
+            gregorian_date.year
+        )
+
         tamil_year_position = self._calculate_year_position(
-            gregorian_date
+            gregorian_date,
+            tamil_new_year,
         )
 
         year_info = get_year(
@@ -230,11 +269,7 @@ class TamilCalendar:
             )
         )
 
-        tamil_new_year = self._tamil_new_year(
-            gregorian_date.year
-        )
-
-        if gregorian_date < tamil_new_year.date():
+        if gregorian_date < tamil_new_year:
 
             thiruvalluvar_year -= 1
 
@@ -243,6 +278,12 @@ class TamilCalendar:
         # --------------------------------------------------------------
 
         weekday = gregorian_date.weekday()
+        panchangam = calculate_panchangam(
+            gregorian_date,
+            self.timezone,
+            latitude=self.latitude,
+            longitude=self.longitude,
+        )
 
         # --------------------------------------------------------------
         # Build result.
@@ -271,6 +312,8 @@ class TamilCalendar:
             weekday_name_en=weekday_name_english(
                 weekday
             ),
+
+            panchangam=panchangam,
         )
 
     # ==================================================================
@@ -329,16 +372,13 @@ class TamilCalendar:
     def _calculate_year_position(
         self,
         gregorian_date: date,
+        tamil_new_year: date,
     ) -> int:
         """
         Calculate the Tamil 60-year cycle position.
         """
 
-        tamil_new_year = self._tamil_new_year(
-            gregorian_date.year
-        )
-
-        if gregorian_date < tamil_new_year.date():
+        if gregorian_date < tamil_new_year:
 
             cycle_year = (
                 gregorian_date.year - 1
@@ -359,9 +399,9 @@ class TamilCalendar:
     def _tamil_new_year(
         self,
         year: int,
-    ) -> datetime:
+    ) -> date:
         """
-        Return Mesha Sankranti (Tamil New Year) for the given year.
+        Return the local calendar date on which Tamil New Year begins.
 
         Mesha Sankranti normally occurs around April 14, so the search
         is intentionally started near April rather than January.
@@ -379,7 +419,24 @@ class TamilCalendar:
             0.0,
         )
 
-        return result
+        return self._month_start_date(result)
+
+    def _month_start_date(
+        self,
+        sankranti_utc: datetime,
+    ) -> date:
+        """Apply the local-sunset rule to a solar ingress."""
+        sankranti_local = sankranti_utc.astimezone(self.timezone)
+        ingress_date = sankranti_local.date()
+        sunset = _sunset_for_date(
+            ingress_date,
+            self.timezone,
+            self.latitude,
+            self.longitude,
+        )
+        if sankranti_local >= sunset:
+            return ingress_date + timedelta(days=1)
+        return ingress_date
 
     # ==================================================================
     # REPRESENTATION
@@ -389,7 +446,9 @@ class TamilCalendar:
 
         return (
             f"{self.__class__.__name__}("
-            f"timezone_name={self.timezone_name!r}"
+            f"timezone_name={self.timezone_name!r}, "
+            f"latitude={self.latitude!r}, "
+            f"longitude={self.longitude!r}"
             f")"
         )
 

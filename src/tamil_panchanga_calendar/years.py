@@ -3,8 +3,7 @@ Tamil 60-year cycle utilities.
 
 The traditional Tamil calendar uses a repeating cycle of 60 year names.
 
-This module supports Gregorian/Tamil year calculations from 1900 through
-2100 inclusive while preserving the traditional 60-year cycle.
+The traditional 60-year cycle repeats for every positive Gregorian year.
 """
 
 from __future__ import annotations
@@ -13,11 +12,11 @@ from dataclasses import dataclass
 
 
 # ============================================================================
-# Supported Gregorian year range
+# Python datetime's representable Gregorian years
 # ============================================================================
 
-MIN_GREGORIAN_YEAR = 1900
-MAX_GREGORIAN_YEAR = 2100
+MIN_GREGORIAN_YEAR = 1
+MAX_GREGORIAN_YEAR = 9999
 
 
 # ============================================================================
@@ -191,11 +190,13 @@ class TamilYearInfo:
 
 def is_supported_gregorian_year(year: int) -> bool:
     """
-    Return True if the Gregorian year is within 1900-2100.
+    Return True if the year can be represented by ``datetime.date``.
     """
 
     return (
-        MIN_GREGORIAN_YEAR
+        isinstance(year, int)
+        and not isinstance(year, bool)
+        and MIN_GREGORIAN_YEAR
         <= year
         <= MAX_GREGORIAN_YEAR
     )
@@ -208,10 +209,10 @@ def validate_gregorian_year(year: int) -> None:
     Raises
     ------
     ValueError
-        If the year is outside 1900-2100.
+        If the year is outside the range representable by ``datetime.date``.
     """
 
-    if not isinstance(year, int):
+    if isinstance(year, bool) or not isinstance(year, int):
         raise TypeError(
             "year must be an integer"
         )
@@ -293,7 +294,7 @@ def get_year(
     38
     """
 
-    if isinstance(value, int):
+    if isinstance(value, int) and not isinstance(value, bool):
 
         if not 1 <= value <= 60:
             raise ValueError(
@@ -348,7 +349,7 @@ def get_year_for_gregorian(
     Parameters
     ----------
     year:
-        Gregorian year from 1900 through 2100.
+        Gregorian year from 1 through 9999.
 
     Returns
     -------
@@ -395,6 +396,7 @@ def is_valid_cycle_position(
 
     return (
         isinstance(position, int)
+        and not isinstance(position, bool)
         and 1 <= position <= 60
     )
 
